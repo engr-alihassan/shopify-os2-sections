@@ -1,0 +1,111 @@
+{{ 'free-shipping-bar.css' | asset_url | stylesheet_tag }}
+
+{%- liquid
+  assign threshold = section.settings.threshold | times: 100
+  assign remaining = threshold | minus: cart.total_price
+  assign percent = cart.total_price | times: 100.0 | divided_by: threshold
+  if percent > 100
+    assign percent = 100
+  endif
+-%}
+
+<div
+  class="free-shipping-bar"
+  data-free-shipping-bar
+  data-threshold="{{ threshold }}"
+  style="--bar-color: {{ section.settings.bar_color }}; --track-color: {{ section.settings.track_color }};"
+>
+  <p class="free-shipping-bar__message" data-free-shipping-message>
+    {%- if remaining > 0 -%}
+      {{ section.settings.message_before | replace: '[amount]', remaining | money }}
+    {%- else -%}
+      {{ section.settings.message_after }}
+    {%- endif -%}
+  </p>
+  <div class="free-shipping-bar__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent | round }}">
+    <div class="free-shipping-bar__fill" data-free-shipping-fill style="width: {{ percent }}%;"></div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var root = document.querySelector('[data-free-shipping-bar]');
+    if (!root) return;
+    var threshold = parseInt(root.dataset.threshold, 10);
+    var message = root.querySelector('[data-free-shipping-message]');
+    var fill = root.querySelector('[data-free-shipping-fill]');
+    var track = root.querySelector('[role="progressbar"]');
+    var before = {{ section.settings.message_before | json }};
+    var after = {{ section.settings.message_after | json }};
+
+    function formatMoney(cents) {
+      // Fallback formatter; server render uses Shopify's money filter.
+      return (cents / 100).toLocaleString(undefined, {
+        style: 'currency',
+        currency: {{ cart.currency.iso_code | json }}
+      });
+    }
+
+    function update(totalPrice) {
+      var remaining = threshold - totalPrice;
+      var percent = Math.min(100, (totalPrice / threshold) * 100);
+      fill.style.width = percent + '%';
+      track.setAttribute('aria-valuenow', Math.round(percent));
+      message.textContent = remaining > 0
+        ? before.replace('[amount]', formatMoney(remaining))
+        : after;
+    }
+
+    function refresh() {
+      fetch(window.Shopify.routes.root + 'cart.js')
+        .then(function (r) { return r.json(); })
+        .then(function (cart) { update(cart.total_price); })
+        .catch(function () { /* keep server-rendered state */ });
+    }
+
+    document.addEventListener('cart:updated', refresh);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refresh();
+    });
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Free shipping bar",
+  "settings": [
+    {
+      "type": "number",
+      "id": "threshold",
+      "label": "Free shipping threshold (store currency)",
+      "default": 75
+    },
+    {
+      "type": "text",
+      "id": "message_before",
+      "label": "Message before threshold",
+      "info": "Use [amount] for the remaining amount.",
+      "default": "You are [amount] away from free shipping"
+    },
+    {
+      "type": "text",
+      "id": "message_after",
+      "label": "Message after threshold",
+      "default": "You have unlocked free shipping"
+    },
+    {
+      "type": "color",
+      "id": "bar_color",
+      "label": "Bar colour",
+      "default": "#1f7a4d"
+    },
+    {
+      "type": "color",
+      "id": "track_color",
+      "label": "Track colour",
+      "default": "#e6e6e6"
+    }
+  ],
+  "presets": [{ "name": "Free shipping bar" }]
+}
+{% endschema %}

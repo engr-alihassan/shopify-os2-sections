@@ -1,0 +1,82 @@
+{%- comment -%}
+  Product badges driven by metafields, with sensible fallbacks.
+
+  Merchant setup (Settings > Custom data > Products):
+    custom.badge_text  (single line text)  e.g. "Small batch"
+    custom.badge_tone  (single line text)  sale | new | info
+
+  If no metafield is set, the section falls back to rules the merchant
+  controls in the theme editor: sale badge from compare-at price, and a
+  "New" badge for products published inside a chosen number of days.
+{%- endcomment -%}
+
+{%- liquid
+  assign badge_text = product.metafields.custom.badge_text.value
+  assign badge_tone = product.metafields.custom.badge_tone.value | default: 'info'
+
+  if badge_text == blank and section.settings.show_sale_badge
+    if product.compare_at_price > product.price
+      assign saving = product.compare_at_price | minus: product.price | times: 100.0 | divided_by: product.compare_at_price | round
+      assign badge_text = 'Save ' | append: saving | append: '%'
+      assign badge_tone = 'sale'
+    endif
+  endif
+
+  if badge_text == blank and section.settings.new_days > 0
+    assign published = product.published_at | date: '%s' | plus: 0
+    assign now = 'now' | date: '%s' | plus: 0
+    assign age_days = now | minus: published | divided_by: 86400
+    if age_days <= section.settings.new_days
+      assign badge_text = section.settings.new_text
+      assign badge_tone = 'new'
+    endif
+  endif
+-%}
+
+{%- if badge_text != blank -%}
+  <span class="product-badge product-badge--{{ badge_tone }}">{{ badge_text }}</span>
+{%- endif -%}
+
+<style>
+  .product-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .product-badge--sale { background: #b3261e; color: #fff; }
+  .product-badge--new { background: #1f3a5f; color: #fff; }
+  .product-badge--info { background: #eef2f7; color: #1f3a5f; }
+</style>
+
+{% schema %}
+{
+  "name": "Product badges",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "show_sale_badge",
+      "label": "Show sale badge from compare-at price",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "new_days",
+      "label": "Show New badge for products published within (days)",
+      "min": 0,
+      "max": 90,
+      "step": 1,
+      "default": 30
+    },
+    {
+      "type": "text",
+      "id": "new_text",
+      "label": "New badge text",
+      "default": "New"
+    }
+  ],
+  "presets": [{ "name": "Product badges" }]
+}
+{% endschema %}

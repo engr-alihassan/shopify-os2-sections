@@ -1,0 +1,83 @@
+{%- comment -%}
+  Accessible FAQ accordion.
+  Uses native <details>/<summary>, so it works with JavaScript disabled,
+  is keyboard accessible by default, and outputs FAQPage structured data
+  for search engines from the same blocks the merchant edits.
+{%- endcomment -%}
+
+<section class="faq-accordion" aria-label="{{ section.settings.heading | escape }}">
+  {%- if section.settings.heading != blank -%}
+    <h2>{{ section.settings.heading }}</h2>
+  {%- endif -%}
+
+  {%- for block in section.blocks -%}
+    <details class="faq-accordion__item" {{ block.shopify_attributes }}>
+      <summary>{{ block.settings.question }}</summary>
+      <div class="faq-accordion__answer rte">{{ block.settings.answer }}</div>
+    </details>
+  {%- endfor -%}
+</section>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {%- for block in section.blocks -%}
+    {
+      "@type": "Question",
+      "name": {{ block.settings.question | json }},
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": {{ block.settings.answer | strip_html | json }}
+      }
+    }{% unless forloop.last %},{% endunless %}
+    {%- endfor -%}
+  ]
+}
+</script>
+
+<style>
+  .faq-accordion { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+  .faq-accordion__item { border-bottom: 1px solid #e2e2e2; }
+  .faq-accordion__item summary {
+    cursor: pointer;
+    padding: 16px 4px;
+    font-weight: 600;
+    list-style: none;
+  }
+  .faq-accordion__item summary::-webkit-details-marker { display: none; }
+  .faq-accordion__item summary::after { content: "+"; float: right; }
+  .faq-accordion__item[open] summary::after { content: "–"; }
+  .faq-accordion__answer { padding: 0 4px 16px; }
+</style>
+
+{% schema %}
+{
+  "name": "FAQ accordion",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Frequently asked questions"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "question",
+      "name": "Question",
+      "settings": [
+        { "type": "text", "id": "question", "label": "Question" },
+        { "type": "richtext", "id": "answer", "label": "Answer" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "FAQ accordion",
+      "blocks": [{ "type": "question" }, { "type": "question" }]
+    }
+  ]
+}
+{% endschema %}
