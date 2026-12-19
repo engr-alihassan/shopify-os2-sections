@@ -1,0 +1,83 @@
+{%- comment -%}
+  Sticky add-to-cart bar.
+  Render from a product template:
+    {% render 'sticky-add-to-cart', product: product %}
+
+  The bar stays hidden until the main product form scrolls out of view
+  (IntersectionObserver, no scroll listeners), and it submits the same
+  variant the customer selected in the main form by mirroring the
+  selected variant id into its own hidden input.
+{%- endcomment -%}
+
+{%- assign current_variant = product.selected_or_first_available_variant -%}
+
+<div class="sticky-atc" data-sticky-atc hidden>
+  <div class="sticky-atc__info">
+    <strong>{{ product.title }}</strong>
+    <span data-sticky-atc-price>{{ current_variant.price | money }}</span>
+  </div>
+  {%- form 'product', product, class: 'sticky-atc__form' -%}
+    <input type="hidden" name="id" value="{{ current_variant.id }}" data-sticky-atc-variant>
+    <button
+      type="submit"
+      name="add"
+      class="sticky-atc__button"
+      {% unless current_variant.available %}disabled{% endunless %}
+    >
+      {%- if current_variant.available -%}Add to cart{%- else -%}Sold out{%- endif -%}
+    </button>
+  {%- endform -%}
+</div>
+
+<style>
+  .sticky-atc {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px;
+    background: #fff;
+    border-top: 1px solid #e2e2e2;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+  }
+  .sticky-atc[hidden] { display: none; }
+  .sticky-atc__info { display: flex; flex-direction: column; }
+  .sticky-atc__button {
+    padding: 12px 24px;
+    border: 0;
+    border-radius: 8px;
+    background: #111;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sticky-atc__button:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+
+<script>
+  (function () {
+    var bar = document.querySelector('[data-sticky-atc]');
+    var mainForm = document.querySelector('form[action*="/cart/add"]');
+    if (!bar || !mainForm || !('IntersectionObserver' in window)) return;
+
+    var variantInput = bar.querySelector('[data-sticky-atc-variant]');
+    var priceEl = bar.querySelector('[data-sticky-atc-price]');
+
+    // Mirror the variant chosen in the main form.
+    mainForm.addEventListener('change', function () {
+      var selected = mainForm.querySelector('[name="id"]');
+      if (selected) variantInput.value = selected.value;
+    });
+
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        bar.hidden = entry.isIntersecting;
+      });
+    }, { rootMargin: '-80px 0px 0px 0px' });
+
+    observer.observe(mainForm);
+  })();
+</script>
